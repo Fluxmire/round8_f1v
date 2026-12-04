@@ -22,7 +22,7 @@ from witness_client import ExchangePending, RenderOptions, RenderRejected, Rende
 from . import patch, prompts
 from .budget import CREDIT_LIMIT, PRICING, SAFETY, Budget, call_credits, worst_case
 from .fallback import fallback_module
-from .images import data_url, object_closeup, png_data_url, to_jpeg, view_sheet, zoomed_views
+from .images import data_url, detail_zooms, object_closeup, png_data_url, to_jpeg, view_sheet, zoomed_views
 from .powsafe import parenthesized
 
 SOL = "gpt-6.1-sol"
@@ -428,6 +428,7 @@ class Step:
     info: tuple[str, ...] = ()
     alt: tuple[str, str] | None = None  # the rewrite for lineage 2 (and later), before the pick
     nudge: str = ""  # the step's own line, appended to the rewrite request after the gate notes
+    zooms: bool = False  # its Sol rewrites also get the photo's two most detailed areas, enlarged (linnet73)
 
 
 @dataclass(frozen=True)
@@ -577,6 +578,7 @@ class Pipeline:
         self.best_so_far: str | None = None
         self.wrapper = WRAPPER
         self.closeup: list[dict[str, Any]] = []
+        self.zooms: list[dict[str, Any]] | None = None  # worked out once per prompt
         self.instructions = prompts.GENERATE_CHAIN
         self.astra_cap = ASTRA_MAX_OUTPUT
         self.patch_ratios: list[float] = []
@@ -853,10 +855,22 @@ class Pipeline:
         cap = self.astra_cap if model == ASTRA else EFFORT_MAX_OUTPUT.get(effort, GENERATE_MAX_OUTPUT)
         return Call(request_id, model, self.instructions, content, effort, cap)
 
+    def photo_zooms(self) -> list[dict[str, Any]]:
+        """(linnet73) The photo's most detailed areas, enlarged, after a line saying where they lie; once per prompt."""
+        if self.zooms is None:
+            try:
+                found = detail_zooms(self.image)
+            except Exception:  # noqa: BLE001  an extra input only: without it the rewrite goes out as before
+                found = []
+            self.zooms = [{"type": "input_text", "text": prompts.zooms_line([where for _, where in found])},
+                          *({"type": "input_image", "image_url": data_url(tile), "detail": "high"} for tile, _ in found)] if found else []
+        return self.zooms
+
     def rewrite_call(self, request_id: int, model: str, effort: str, parent: Candidate, focus: str = "", extra: str = "",
-                     patch_edit: bool = False) -> Call:
+                     patch_edit: bool = False, zooms: bool = False) -> Call:
         views = [{"type": "input_image", "image_url": data_url(view), "detail": "high"} for view in parent.views]
         call = self.module_call(request_id, model, effort, [
+            *(self.photo_zooms() if zooms and model == SOL else []),
             {"type": "input_text", "text": "Current module, in order: 30 degrees left, 30 degrees right, from slightly below, from above; then the second-stage grid."},
             *views,
             {"type": "input_image", "image_url": data_url(parent.sides), "detail": "high"},
@@ -1096,18 +1110,18 @@ class Pipeline:
                 if "grow" in step.info and len(parent.raw) < GROW_CEILING:  # ask the rewrite to add the target's missing detail
                     extra += prompts.GROW_PATCH if step.patch else prompts.GROW
                 extra += step.nudge  # the notes first, then the step's own line
-                call = self.rewrite_call(request_id, model, effort, parent, focus, extra, step.patch)
+                call = self.rewrite_call(request_id, model, effort, parent, focus, extra, step.patch, step.zooms)
                 if step.patch and "named" in step.info and not number:  # the patch fixes the named defects only
                     judge = full_worst(SOL, 4000, 3, JUDGE_MAX_OUTPUT)
-                    cheaper = self.rewrite_call(request_id, *step.fallback, parent, focus, extra, step.patch) if step.fallback else call
+                    cheaper = self.rewrite_call(request_id, *step.fallback, parent, focus, extra, step.patch, step.zooms) if step.fallback else call
                     room = [min(self.estimate(call), self.estimate(cheaper)), judge, judge]
                     defects = self.named_defects(pool, parent, NAMED_ID + 10 * index + position, room)
                     self.named.append((index, position, defects))
                     if defects:
                         extra = prompts.named_note(defects)
-                        call = self.rewrite_call(request_id, model, effort, parent, focus, extra, step.patch)
+                        call = self.rewrite_call(request_id, model, effort, parent, focus, extra, step.patch, step.zooms)
                 if step.fallback and not self.fits(call):
-                    call = self.rewrite_call(request_id, *step.fallback, parent, focus, extra, step.patch)
+                    call = self.rewrite_call(request_id, *step.fallback, parent, focus, extra, step.patch, step.zooms)
                 if step.patch:
                     bases[len(calls)] = parent.raw
                 calls.append(call)

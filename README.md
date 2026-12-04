@@ -36,6 +36,9 @@ The step schedule (one lineage, gpt-6-astra on steps 2, 5 and 7, a detail line o
 round-7 submission Olauge-Secret/whimbrel-carr-dub; it is reimplemented here, no file of it is copied. The two-candidate
 steps and the Terra gate are our own.
 
+The photo detail zooms (`images.detail_zooms`, `prompts.zooms_line`) are ported from the public round-8 submission
+every523Thing/linnet73.
+
 ## Changes from forge3d-4@646cfce6
 - **One lineage, eight judged steps** (`versions.py`): the merged best draft is rewritten through eight steps, each rewrite
   kept only if the gate prefers it. Step 1 runs on Sol xhigh.
@@ -44,9 +47,13 @@ steps and the Terra gate are our own.
   kept. When the rest of the chain would not fit the budget, `fit_rest` drops second candidates from the last step back.
 - **Step gate on gpt-6.1-terra medium** (`pipeline.GATE_MODEL`), keeping a child when its mean penalty gap is at least -0.4
   (`GATE_DRAW`): the same two judge questions (left view parent first, right view child first) at ~40% of a Sol gate's credits.
-- **Detail line on steps 6-8** (`prompts.DETAIL_NUDGE`, `Step.nudge`): each of these rewrites first compares the photo with
+- **Detail line on steps 3-8** (`prompts.DETAIL_NUDGE`, `Step.nudge`): each of these rewrites first compares the photo with
   the current model for small visible details the model omits or renders too simply, adds or sharpens the most noticeable,
   and leaves shape, proportions, pose and colours alone.
+- **Photo detail zooms on the Sol rewrites of steps 3-8** (`Step.zooms`): the photo's two most detailed areas (lettering,
+  seams, ribs, rims, small parts; ranked by oriented edge strength inside the object, integer arithmetic so every machine
+  picks the same areas) are enlarged and sent ahead of the current module's views, with a line saying where each lies on
+  the object. Worked out once per prompt; if it fails, the rewrite goes out without them.
 - **gpt-6-astra high on steps 2, 5 and 7** (Sol xhigh as fallback), Sol max on step 6. The budget planner (`fit_rest`) moves
   Astra steps to Sol xhigh, the last one first, whenever the rest of the chain would not fit; this comes before dropping any
   second candidate or lowering any effort.

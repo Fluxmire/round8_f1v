@@ -3,6 +3,9 @@
 `miner404/patch.py` is copied from kaito0311/3d-gen-sub@1b32e25f8564 `worker/patch.py`, and the SEARCH/REPLACE edit
 request text in `miner404/prompts.py` follows its `PATCH_ASK`.
 
+`images.detail_zooms` and `prompts.zooms_line` are ported from the public round-8 submission every523Thing/linnet73
+(`miner404/images.py`, `miner404/prompts.py`), adapted to this pipeline.
+
 MIT License
 
 Copyright (c) 2026 The authors

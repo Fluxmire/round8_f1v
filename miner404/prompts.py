@@ -416,3 +416,13 @@ REJECTED_NOTE = ("\n\nRewrites of this same module that the judge turned down (t
                  "them). Each line is what that rewrite said it changed. Do not hand in the same change again: put this "
                  "rewrite into other differences from the target, or, where the target clearly needs one of these changes, "
                  "make it in a visibly better way:\n{changes}")
+
+
+# The line before the photo detail zooms, from the public round-8 submission every523Thing/linnet73.
+def zooms_line(places: list[str]) -> str:
+    """The line before the enlarged areas of the photo: how many, and where they lie on the object."""
+    if len(places) == 1:
+        return f"One area of the target photo, enlarged: {places[0]} of the object."
+    if places[0] == places[1]:
+        return "Two areas of the target photo, enlarged."
+    return f"Two areas of the target photo, enlarged: {places[0]}, then {places[1]} of the object."
